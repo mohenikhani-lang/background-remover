@@ -1,8 +1,8 @@
 /* MSKM Background Remover - service worker (web version)
  * Developed by: Muhammad Shoaib Khan (MSKM)
- * GitHub Pages cannot send the two security headers that let the AI use all processor
+ * GitHub Pages cannot send the security headers that let the AI use all processor
  * cores, so this worker adds them to every same-site response. It changes nothing else. */
-self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('install', () => self.skipWaiting()); // v2
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
   const req = e.request;
@@ -14,6 +14,7 @@ self.addEventListener('fetch', (e) => {
     h.set('Cross-Origin-Opener-Policy', 'same-origin');
     h.set('Cross-Origin-Embedder-Policy', 'require-corp');
     h.set('Cross-Origin-Resource-Policy', 'same-origin');
+    h.set('Document-Isolation-Policy', 'isolate-and-require-corp');
     return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
   }));
 });
