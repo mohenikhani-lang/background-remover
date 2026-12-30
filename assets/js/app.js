@@ -24,7 +24,13 @@
   };
   function safeJSON(s) { try { return JSON.parse(s) || {}; } catch (_) { return {}; } }
   function saveSettings() { try { localStorage.setItem('mskm-bgr-settings', JSON.stringify(S.settings)); } catch (_) {} }
-  const defaultLook = () => ({ bg: { type: 'none', color: '#ffffff', grad: 0, blur: 12 }, shadow: { on: false, str: 45 }, crop: { on: false, margin: 6 }, flip: false });
+  const FACE_OPTS = [['glow', 'Glow', 40], ['fair', 'Fairer skin (glowing white)', 30], ['smooth', 'Smooth skin', 45], ['blush', 'Cheek blush (rosy cheeks)', 35], ['lip', 'Lipstick', 60], ['eyes', 'Bright eyes', 35]];
+  const BLUSH_COLORS = ['#e2687e', '#f08a8a', '#f4a582', '#d4607a', '#c2417a', '#e88fb0', '#c9776a', '#ff7f7f'];
+  const LIP_COLORS = ['#c2185b', '#d32f2f', '#8e1b3a', '#e57373', '#ad5a5a', '#f06292', '#ff7043', '#6a1b4d'];
+  const PREVIEW_MAX = 1800;
+  function defaultFace() { const f = { blushColor: BLUSH_COLORS[0], lipColor: LIP_COLORS[0] }; FACE_OPTS.forEach(([k, , d]) => { f[k] = { on: false, v: d }; }); return f; }
+  const defaultLook = () => ({ bg: { type: 'none', color: '#ffffff', grad: 0, blur: 12, scene: 0 }, shadow: { on: false, str: 45 }, crop: { on: false, margin: 6, rect: null, ratio: 'free' }, flip: false,
+    fx: MSKMLooks.defaults(), face: defaultFace(), outline: { on: false, w: 10, color: '#ffffff' } });
 
   // ---------- elements ----------
   const view = $('#view'), stage = $('#stage'), ctx = view.getContext('2d');
@@ -188,7 +194,7 @@
     for (let j = 0; j < d.length; j += 4) if (d[j + 3] === 0) { d[j] = orig[j]; d[j + 1] = orig[j + 1]; d[j + 2] = orig[j + 2]; }
     it.rgba = cut; it.alpha = extractAlpha(d);
   }
-  function releaseEdit(it) { it.rgba = null; it.alpha = null; it.cov = null; }
+  function releaseEdit(it) { it.rgba = null; it.alpha = null; it.cov = null; it.layer = null; it.shape = null; }
 
   // ---------- queue UI ----------
   function renderQueue() {
@@ -335,6 +341,8 @@
     else if (bg.type === 'grad') {
       const g = GRADS[bg.grad] || GRADS[0], gr = x.createLinearGradient(X, Y, X + W, Y + H);
       gr.addColorStop(0, g[0]); gr.addColorStop(1, g[1]); x.fillStyle = gr; x.fillRect(X, Y, W, H);
+    } else if (bg.type === 'scene') {
+      MSKMLooks.drawScene(bg.scene, x, X, Y, W, H);
     } else if (bg.type === 'image' && S.bgImage) {
       coverDraw(x, S.bgImage, S.bgImage.width, S.bgImage.height, X, Y, W, H);
     } else if (bg.type === 'blur') {
@@ -344,7 +352,46 @@
     } else if (!forExport) checker(x, X, Y, W, H, 10);
     x.restore();
   }
-  function paintCut(x, it, ix, iy, iw, ih, scaleToPx) {
+  // the cut-out with face retouch and colour effects applied (a smaller copy for the screen, full size for downloads)
+  function faceOpts(it) { const f = it.look.face, o = { blushColor: f.blushColor, lipColor: f.lipColor }; FACE_OPTS.forEach(([k]) => { o[k] = f[k] && f[k].on ? f[k].v : 0; }); return o; }
+  function chosenFaces(it) { return (it.faces || []).filter((f) => !f.off); }
+  function styledCut(it, forExport) {
+    const fo = faceOpts(it), faces = chosenFaces(it);
+    const faceOn = faces.length > 0 && FACE_OPTS.some(([k]) => fo[k] > 0), fxOn = MSKMLooks.active(it.look.fx);
+    if (!faceOn && !fxOn) return it.cut;
+    const s = forExport ? 1 : Math.min(1, PREVIEW_MAX / Math.max(it.w, it.h));
+    const key = JSON.stringify([fo, faceOn ? faces.map((f) => f.box) : 0, it.look.fx, it.editVer || 0, s]);
+    if (!forExport && it.layer && it.layer.key === key) return it.layer.c;
+    const w = Math.max(1, Math.round(it.w * s)), h = Math.max(1, Math.round(it.h * s));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(it.cut, 0, 0, w, h);
+    const id = x.getImageData(0, 0, w, h);
+    if (faceOn) MSKMFace.retouch(id, s, faces, fo);
+    if (fxOn) MSKMLooks.applyFx(id, it.look.fx);
+    x.putImageData(id, 0, 0);
+    if (!forExport) it.layer = { key, c };
+    return c;
+  }
+  // adds the sticker outline around the subject
+  function shapeFor(it, forExport) {
+    const src = styledCut(it, forExport), o = it.look.outline;
+    if (!o.on) return src;
+    const key = [src.width, src.height, o.w, o.color, it.layer && it.layer.key, it.editVer || 0].join('|');
+    if (!forExport && it.shape && it.shape.key === key && it.shape.src === src) return it.shape.c;
+    const w = src.width, h = src.height, r = Math.max(1, o.w / 1000 * Math.max(w, h));
+    const sil = document.createElement('canvas'); sil.width = w; sil.height = h;
+    const sx = sil.getContext('2d'); sx.drawImage(src, 0, 0); sx.globalCompositeOperation = 'source-in'; sx.fillStyle = o.color; sx.fillRect(0, 0, w, h);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d');
+    const steps = Math.min(48, Math.max(16, Math.round(r * 2)));
+    for (const k of [1, 0.6, 0.3]) for (let i = 0; i < steps; i++) { const a = i / steps * Math.PI * 2; x.drawImage(sil, Math.cos(a) * r * k, Math.sin(a) * r * k); }
+    x.drawImage(src, 0, 0);
+    if (!forExport) it.shape = { key, c, src };
+    return c;
+  }
+  function paintCut(x, it, ix, iy, iw, ih, forExport) {
+    const src = shapeFor(it, forExport);
     x.save();
     x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
     if (it.look.shadow.on) {
@@ -353,8 +400,8 @@
       x.shadowBlur = Math.max(2, 0.02 * Math.max(iw, ih) * (0.5 + st));
       x.shadowOffsetX = 0.006 * iw * (0.5 + st); x.shadowOffsetY = 0.02 * ih * (0.5 + st);
     }
-    if (it.look.flip) { x.translate(ix + iw, iy); x.scale(-1, 1); x.drawImage(it.cut, 0, 0, iw, ih); }
-    else x.drawImage(it.cut, ix, iy, iw, ih);
+    if (it.look.flip) { x.translate(ix + iw, iy); x.scale(-1, 1); x.drawImage(src, 0, 0, iw, ih); }
+    else x.drawImage(src, ix, iy, iw, ih);
     x.restore();
   }
   function paintOriginal(x, it, ix, iy, iw, ih) {
@@ -381,16 +428,41 @@
     paintBackground(ctx, it, ix, iy, iw, ih, ix, iy, iw, ih, false);
     if (S.tab === 'brush' && S.ghost) { ctx.globalAlpha = 0.28; paintOriginal(ctx, it, ix, iy, iw, ih); ctx.globalAlpha = 1; }
     paintCut(ctx, it, ix, iy, iw, ih);
-    // crop preview
-    if (it.look.crop.on) {
-      const r = cropRect(it);
-      if (r) {
-        let cx = ix + r.x * z.scale; const cy = iy + r.y * z.scale, cwid = r.w * z.scale, chei = r.h * z.scale;
-        if (it.look.flip) cx = ix + (it.w - r.x - r.w) * z.scale;
-        ctx.save(); ctx.fillStyle = 'rgba(11,16,32,.55)';
-        ctx.beginPath(); ctx.rect(ix, iy, iw, ih); ctx.rect(cx, cy, cwid, chei); ctx.fill('evenodd');
-        ctx.strokeStyle = '#22d3ee'; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5; ctx.strokeRect(cx, cy, cwid, chei); ctx.restore();
+    const fxv = it.look.fx.vignette;
+    if (fxv && fxv.on) { const vb = viewCropBox(it) || { x: ix, y: iy, w: iw, h: ih }; ctx.save(); ctx.beginPath(); ctx.rect(vb.x, vb.y, vb.w, vb.h); ctx.clip(); MSKMLooks.vignette(ctx, vb.x, vb.y, vb.w, vb.h, fxv.v); ctx.restore(); }
+    // crop preview (box in screen pixels)
+    const cr = viewCropBox(it);
+    if (cr) {
+      ctx.save(); ctx.fillStyle = 'rgba(11,16,32,.6)';
+      ctx.beginPath(); ctx.rect(ix, iy, iw, ih); ctx.rect(cr.x, cr.y, cr.w, cr.h); ctx.fill('evenodd');
+      ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.5;
+      if (S.tab !== 'crop') ctx.setLineDash([6, 4]);
+      ctx.strokeRect(cr.x, cr.y, cr.w, cr.h);
+      if (S.tab === 'crop' && !it.look.crop.on) {
+        ctx.setLineDash([]); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1;
+        for (let k = 1; k < 3; k++) { ctx.beginPath(); ctx.moveTo(cr.x + cr.w * k / 3, cr.y); ctx.lineTo(cr.x + cr.w * k / 3, cr.y + cr.h); ctx.moveTo(cr.x, cr.y + cr.h * k / 3); ctx.lineTo(cr.x + cr.w, cr.y + cr.h * k / 3); ctx.stroke(); }
+        ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0b1020'; ctx.lineWidth = 1.5;
+        for (const [hx, hy] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0], [0.5, 1], [0, 0.5], [1, 0.5]]) {
+          const px = cr.x + cr.w * hx, py = cr.y + cr.h * hy, sz = (hx === 0.5 || hy === 0.5) ? 7 : 10;
+          ctx.beginPath(); ctx.rect(px - sz / 2, py - sz / 2, sz, sz); ctx.fill(); ctx.stroke();
+        }
       }
+      ctx.restore();
+    }
+    // face markers
+    if (S.tab === 'face' && it.faces && it.faces.length && S.view === 'result') {
+      ctx.save(); ctx.lineWidth = 2;
+      it.faces.forEach((f, i) => {
+        const path = MSKMFace.ovalPath(f);
+        ctx.beginPath();
+        path.forEach(([px, py], k) => { const X = ix + (it.look.flip ? it.w - px : px) * z.scale, Y = iy + py * z.scale; if (k) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); });
+        ctx.closePath();
+        ctx.setLineDash(f.off ? [5, 5] : []); ctx.strokeStyle = f.off ? 'rgba(255,255,255,.55)' : '#22d3ee'; ctx.stroke();
+        const top = path[0], tx = ix + (it.look.flip ? it.w - top[0] : top[0]) * z.scale, ty = iy + top[1] * z.scale - 14;
+        ctx.setLineDash([]); ctx.fillStyle = f.off ? 'rgba(11,16,32,.7)' : '#22d3ee'; ctx.beginPath(); ctx.arc(tx, ty, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = f.off ? '#fff' : '#0b1020'; ctx.font = '700 11px Segoe UI, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(f.off ? '×' : String(i + 1), tx, ty + 0.5);
+      });
+      ctx.restore();
     }
     if (S.view === 'compare') {
       const sx = ix + iw * S.cmp;
@@ -438,9 +510,21 @@
     const x2 = Math.min(it.w, Math.ceil(b.x + b.w + m)), y2 = Math.min(it.h, Math.ceil(b.y + b.h + m));
     return { x, y, w: x2 - x, h: y2 - y };
   }
+  // the crop box in "as shown" photo pixels (after flip); null when there is no crop
+  function shownCrop(it) {
+    const c = it.look.crop;
+    if (c.on) { const r = cropRect(it); if (!r) return null; return it.look.flip ? { x: it.w - r.x - r.w, y: r.y, w: r.w, h: r.h } : r; }
+    return c.rect;
+  }
+  function viewCropBox(it) {
+    let r = shownCrop(it);
+    if (!r && S.tab === 'crop') r = { x: 0, y: 0, w: it.w, h: it.h };
+    if (!r) return null;
+    const z = S.zoom; return { x: z.ox + r.x * z.scale, y: z.oy + r.y * z.scale, w: r.w * z.scale, h: r.h * z.scale };
+  }
   function outputSize(it) {
     let r = { x: 0, y: 0, w: it.w, h: it.h };
-    if (it.look.crop.on) r = cropRect(it) || r;
+    const sc = shownCrop(it); if (sc) r = sc;
     let s = 1; if (S.size && Math.max(r.w, r.h) > S.size) s = S.size / Math.max(r.w, r.h);
     return { r, s, W: Math.max(1, Math.round(r.w * s)), H: Math.max(1, Math.round(r.h * s)) };
   }
@@ -448,12 +532,12 @@
     const { r, s, W, H } = outputSize(it);
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const x = c.getContext('2d');
-    let rx = r.x; if (it.look.flip) rx = it.w - r.x - r.w; // crop box mirrored with the photo
-    const ix = -rx * s, iy = -r.y * s, iw = it.w * s, ih = it.h * s;
+    const ix = -r.x * s, iy = -r.y * s, iw = it.w * s, ih = it.h * s;
     const opaque = fmt === 'jpg';
     if (opaque && it.look.bg.type === 'none') { x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H); }
     paintBackground(x, it, 0, 0, W, H, ix, iy, iw, ih, true);
-    paintCut(x, it, ix, iy, iw, ih);
+    paintCut(x, it, ix, iy, iw, ih, true);
+    const v = it.look.fx.vignette; if (v && v.on) MSKMLooks.vignette(x, 0, 0, W, H, v.v);
     return c;
   }
   function toBlob(c, fmt) {
@@ -592,6 +676,8 @@
     }
     if (pointers.size > 2) return;
     if (S.view === 'compare' && S.cur && S.cur.status === 'done' && !spaceDown && e.button === 0) { gesture = { type: 'cmp' }; setCmp(p.x); return; }
+    if (S.tab === 'crop' && S.cur && S.cur.bitmap && !spaceDown && e.button === 0) { const g = cropHit(p); if (g) { gesture = g; return; } }
+    if (S.tab === 'face' && S.cur && !spaceDown && e.button === 0) { gesture = { type: 'pan', x: p.x, y: p.y, tap: { x: p.x, y: p.y } }; return; }
     if (canBrush() && !spaceDown && e.button === 0) { gesture = { type: 'brush' }; strokeStart(p.x, p.y); return; }
     gesture = { type: 'pan', x: p.x, y: p.y };
   });
@@ -603,7 +689,8 @@
     if (!gesture) return;
     if (gesture.type === 'brush') strokeTo(p.x, p.y);
     else if (gesture.type === 'cmp') setCmp(p.x);
-    else if (gesture.type === 'pan') { S.zoom.ox += p.x - gesture.x; S.zoom.oy += p.y - gesture.y; gesture.x = p.x; gesture.y = p.y; S.zoom.fit = false; updateZoomText(); draw(); }
+    else if (gesture.type === 'crop') cropDrag(p);
+    else if (gesture.type === 'pan') { if (gesture.tap && Math.hypot(p.x - gesture.tap.x, p.y - gesture.tap.y) > 6) gesture.tap = null; S.zoom.ox += p.x - gesture.x; S.zoom.oy += p.y - gesture.y; gesture.x = p.x; gesture.y = p.y; S.zoom.fit = false; updateZoomText(); draw(); }
     else if (gesture.type === 'pinch' && pointers.size >= 2) {
       const [a, b] = Array.from(pointers.values());
       const d = Math.hypot(a.x - b.x, a.y - b.y), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
@@ -615,6 +702,8 @@
   const up = (e) => {
     pointers.delete(e.pointerId);
     if (gesture && gesture.type === 'brush') strokeEnd();
+    if (gesture && gesture.type === 'pan' && gesture.tap && pointers.size === 0) faceTap(gesture.tap);
+    if (gesture && gesture.type === 'crop') { updatePanel(); }
     if (pointers.size === 0) gesture = null;
     else if (gesture && gesture.type === 'pinch' && pointers.size === 1) { const p = Array.from(pointers.values())[0]; gesture = { type: 'pan', x: p.x, y: p.y }; }
   };
@@ -624,6 +713,150 @@
   view.addEventListener('dblclick', () => { fitView(); draw(); });
   function setCmp(px) { const z = S.zoom, it = S.cur; S.cmp = Math.min(1, Math.max(0, (px - z.ox) / (it.w * z.scale))); draw(); }
 
+  // ---------- crop box ----------
+  const RATIOS = { '1:1': 1, '4:5': 4 / 5, '3:4': 3 / 4, '9:16': 9 / 16, '16:9': 16 / 9, '3:2': 3 / 2, '35:45': 35 / 45 };
+  function ratioOf(it) { const r = it.look.crop.ratio; return r === 'orig' ? it.w / it.h : RATIOS[r] || 0; }
+  function shownPoint(p) { const z = S.zoom; return { x: (p.x - z.ox) / z.scale, y: (p.y - z.oy) / z.scale }; }
+  function cropHit(p) {
+    const it = S.cur, b = viewCropBox(it); if (!b) return null;
+    const near = 16, fixed = ratioOf(it) > 0;
+    const L = Math.abs(p.x - b.x) < near, R = Math.abs(p.x - (b.x + b.w)) < near, T = Math.abs(p.y - b.y) < near, B = Math.abs(p.y - (b.y + b.h)) < near;
+    const inX = p.x > b.x - near && p.x < b.x + b.w + near, inY = p.y > b.y - near && p.y < b.y + b.h + near;
+    let mode = '';
+    if ((L || R) && (T || B)) mode = (T ? 't' : 'b') + (L ? 'l' : 'r');
+    else if (!fixed && (L || R) && inY) mode = L ? 'l' : 'r';
+    else if (!fixed && (T || B) && inX) mode = T ? 't' : 'b';
+    else if (p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h) mode = 'move';
+    else return null;
+    const start = shownCrop(it) || { x: 0, y: 0, w: it.w, h: it.h };
+    if (it.look.crop.on) { it.look.crop.on = false; }
+    return { type: 'crop', mode, start: Object.assign({}, start), p0: shownPoint(p) };
+  }
+  function cropDrag(p) {
+    const it = S.cur, g = gesture, q = shownPoint(p), dx = q.x - g.p0.x, dy = q.y - g.p0.y, s = g.start, min = Math.max(16, Math.min(it.w, it.h) * 0.03);
+    let x0 = s.x, y0 = s.y, x1 = s.x + s.w, y1 = s.y + s.h;
+    if (g.mode === 'move') { const nx = Math.min(it.w - s.w, Math.max(0, s.x + dx)), ny = Math.min(it.h - s.h, Math.max(0, s.y + dy)); x0 = nx; y0 = ny; x1 = nx + s.w; y1 = ny + s.h; }
+    else {
+      if (g.mode.includes('l')) x0 = Math.min(x1 - min, Math.max(0, s.x + dx));
+      if (g.mode.includes('r')) x1 = Math.max(x0 + min, Math.min(it.w, s.x + s.w + dx));
+      if (g.mode.includes('t')) y0 = Math.min(y1 - min, Math.max(0, s.y + dy));
+      if (g.mode.includes('b')) y1 = Math.max(y0 + min, Math.min(it.h, s.y + s.h + dy));
+      const ar = ratioOf(it);
+      if (ar > 0 && g.mode.length === 2) {
+        // keep the shape: follow the larger change, anchored at the opposite corner
+        let w = x1 - x0, h = y1 - y0;
+        if (w / h > ar) w = h * ar; else h = w / ar;
+        const maxW = g.mode.includes('l') ? (s.x + s.w) : (it.w - s.x), maxH = g.mode.includes('t') ? (s.y + s.h) : (it.h - s.y);
+        if (w > maxW) { w = maxW; h = w / ar; } if (h > maxH) { h = maxH; w = h * ar; }
+        if (g.mode.includes('l')) x0 = s.x + s.w - w; else x1 = x0 + w;
+        if (g.mode.includes('t')) y0 = s.y + s.h - h; else y1 = y0 + h;
+      }
+    }
+    it.look.crop.rect = { x: Math.round(x0), y: Math.round(y0), w: Math.round(x1 - x0), h: Math.round(y1 - y0) };
+    draw();
+  }
+  function setRatio(r) {
+    const it = S.cur; if (!it || !it.w) return;
+    it.look.crop.ratio = r; it.look.crop.on = false;
+    const ar = ratioOf(it);
+    if (ar > 0) {
+      const cur = it.look.crop.rect || { x: 0, y: 0, w: it.w, h: it.h };
+      let w = cur.w, h = cur.h; if (w / h > ar) w = h * ar; else h = w / ar;
+      if (w < it.w * 0.3 && h < it.h * 0.3) { w = it.w; h = w / ar; if (h > it.h) { h = it.h; w = h * ar; } }
+      const cx = cur.x + cur.w / 2, cy = cur.y + cur.h / 2;
+      const x = Math.min(it.w - w, Math.max(0, cx - w / 2)), y = Math.min(it.h - h, Math.max(0, cy - h / 2));
+      it.look.crop.rect = { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+    }
+    updatePanel(); draw();
+  }
+
+  // ---------- faces ----------
+  function faceStatus(t) { $('#faceStatus').textContent = t; }
+  async function findFaces(it, again) {
+    if (!it || !it.bitmap || it.faceBusy) return;
+    if (it.faces && !again) return;
+    it.faceBusy = true;
+    faceStatus(MSKMFace.isLoaded() ? 'Looking for faces…' : (window.MSKM_WEB ? 'Loading the face AI (about 10 MB, only the first time)…' : 'Loading the face AI…'));
+    try {
+      const prog = (d, t) => { if (S.cur === it && t) faceStatus('Loading the face AI: ' + Math.round(d / 1048576) + ' of ' + Math.round(t / 1048576) + ' MB…'); };
+      const found = await MSKMFace.detect(it.bitmap, it.w, it.h, prog);
+      if (S.cur === it) faceStatus('Looking for faces…');
+      it.faces = found; it.layer = null;
+    } catch (e) {
+      it.faces = null;
+      if (S.cur === it) faceStatus('The face AI could not start: ' + (e.message || e));
+      it.faceBusy = false; return;
+    }
+    it.faceBusy = false;
+    if (S.cur === it) { updateFaceStatus(); updatePanel(); draw(); }
+  }
+  function updateFaceStatus() {
+    const it = S.cur; if (!it) return;
+    if (it.faceBusy) return;
+    if (!it.faces) { faceStatus('The AI finds the lips, cheeks, forehead and nose by itself.'); return; }
+    const n = it.faces.length, on = chosenFaces(it).length;
+    if (!n) faceStatus('No face found. Tap on a face in the photo to look there.');
+    else faceStatus(n + (n === 1 ? ' face found' : ' faces found') + (on === n ? '' : ', ' + on + ' chosen') + '. Tap a face to choose it or leave it out.');
+  }
+  async function faceTap(tp) {
+    const it = S.cur; if (!it || !it.bitmap || S.tab !== 'face' || S.view !== 'result') return;
+    if (!it.faces) { await findFaces(it); }
+    const q = imgPoint(tp.x, tp.y); if (q.x < 0 || q.y < 0 || q.x > it.w || q.y > it.h) return;
+    const hit = (it.faces || []).find((f) => q.x >= f.box[0] && q.x <= f.box[2] && q.y >= f.box[1] && q.y <= f.box[3]);
+    if (hit) { hit.off = !hit.off; it.layer = null; updateFaceStatus(); draw(); return; }
+    if (it.faceBusy) return;
+    it.faceBusy = true; faceStatus('Looking for a face where you tapped…');
+    let f = null;
+    try { f = await MSKMFace.detectAt(it.bitmap, it.w, it.h, q.x, q.y, it.faces || []); } catch (_) {}
+    it.faceBusy = false;
+    if (f) { it.faces = (it.faces || []).concat([f]); it.layer = null; updateFaceStatus(); draw(); }
+    else { updateFaceStatus(); toast('No face found at that spot. Try tapping the middle of the face.'); }
+  }
+  function buildFaceRows() {
+    const box = $('#faceRows');
+    FACE_OPTS.forEach(([k, label, def]) => {
+      const d = document.createElement('div'); d.className = 'fx-row'; d.dataset.face = k;
+      d.innerHTML = '<label class="check"><input type="checkbox"> ' + label + '</label><div class="row"><label>Strength <output>' + def + '</output></label><input type="range" min="0" max="100" value="' + def + '"></div>';
+      const cb = d.querySelector('input[type=checkbox]'), rg = d.querySelector('input[type=range]');
+      cb.addEventListener('change', () => { const it = S.cur; if (!it) return; it.look.face[k].on = cb.checked; afterFace(it); });
+      rg.addEventListener('input', () => { const it = S.cur; if (!it) return; it.look.face[k].v = +rg.value; it.look.face[k].on = true; afterFace(it); });
+      box.appendChild(d);
+    });
+    const mk = (id, list, key) => {
+      const el = $(id);
+      list.forEach((c) => { const b = document.createElement('button'); b.className = 'sw'; b.style.background = c; b.dataset.color = c; b.title = c; el.appendChild(b); });
+      el.addEventListener('click', (e) => { const c = e.target.dataset.color; const it = S.cur; if (!c || !it) return; it.look.face[key] = c; const o = key === 'lipColor' ? 'lip' : 'blush'; it.look.face[o].on = true; afterFace(it); });
+    };
+    mk('#blushColors', BLUSH_COLORS, 'blushColor'); mk('#lipColors', LIP_COLORS, 'lipColor');
+    $('#lipCustom').addEventListener('input', (e) => { const it = S.cur; if (!it) return; it.look.face.lipColor = e.target.value; it.look.face.lip.on = true; afterFace(it); });
+    $('#btnAutoBeauty').addEventListener('click', () => {
+      const it = S.cur; if (!it) return;
+      const f = it.look.face;
+      Object.assign(f.glow, { on: true, v: 35 }); Object.assign(f.fair, { on: true, v: 25 }); Object.assign(f.smooth, { on: true, v: 45 });
+      Object.assign(f.blush, { on: true, v: 25 }); Object.assign(f.eyes, { on: true, v: 30 });
+      afterFace(it);
+    });
+    $('#faceReset').addEventListener('click', () => { const it = S.cur; if (!it) return; it.look.face = defaultFace(); afterFace(it); });
+    $('#faceFind').addEventListener('click', () => { const it = S.cur; if (!it) return; it.faces = null; findFaces(it, true); });
+  }
+  function afterFace(it) {
+    if (!it.faces) findFaces(it);
+    else if (!chosenFaces(it).length) toast('No face is chosen. Tap a face in the photo first.', true);
+    updatePanel(); draw();
+  }
+  function buildFxRows() {
+    const box = $('#fxRows');
+    MSKMLooks.EFFECTS.forEach((e) => {
+      const d = document.createElement('div'); d.className = 'fx-row'; d.dataset.fx = e.id;
+      const min = e.both ? -100 : 0;
+      d.innerHTML = '<label class="check"><input type="checkbox"> ' + e.label + '</label><div class="row"><label>' + (e.both ? 'Less ← → More' : 'Strength') + ' <output>' + e.def + '</output></label><input type="range" min="' + min + '" max="100" value="' + e.def + '"></div>';
+      const cb = d.querySelector('input[type=checkbox]'), rg = d.querySelector('input[type=range]');
+      cb.addEventListener('change', () => { const it = S.cur; if (!it) return; it.look.fx[e.id].on = cb.checked; updatePanel(); draw(); });
+      rg.addEventListener('input', () => { const it = S.cur; if (!it) return; it.look.fx[e.id].v = +rg.value; it.look.fx[e.id].on = true; updatePanel(); draw(); });
+      box.appendChild(d);
+    });
+  }
+
   // ---------- panel ----------
   function buildSwatches() {
     const sw = $('#swatches');
@@ -632,6 +865,15 @@
     const gr = $('#gradients');
     GRADS.forEach((g, i) => { const b = document.createElement('button'); b.className = 'sw'; b.style.background = 'linear-gradient(135deg,' + g[0] + ',' + g[1] + ')'; b.dataset.grad = i; gr.appendChild(b); });
     gr.addEventListener('click', (e) => { const g = e.target.dataset.grad; if (g != null) setBg({ type: 'grad', grad: +g }); });
+    const sc = $('#scenes');
+    MSKMLooks.SCENES.forEach((scn, i) => {
+      const c = document.createElement('canvas'); c.width = 120; c.height = 90;
+      MSKMLooks.drawScene(i, c.getContext('2d'), 0, 0, 120, 90);
+      const b = document.createElement('button'); b.className = 'scene'; b.dataset.scene = i; b.title = scn.name;
+      b.style.backgroundImage = 'url(' + c.toDataURL('image/jpeg', 0.85) + ')'; b.innerHTML = '<span>' + scn.name + '</span>';
+      sc.appendChild(b);
+    });
+    sc.addEventListener('click', (e) => { const b = e.target.closest('.scene'); if (b) setBg({ type: 'scene', scene: +b.dataset.scene }); });
   }
   function setBg(patch) {
     const it = S.cur; if (!it) return;
@@ -644,6 +886,7 @@
     $$('#bgModes .bg-tile').forEach((b) => b.classList.toggle('on', b.dataset.bg === bg.type));
     $$('#swatches .sw').forEach((b) => b.classList.toggle('on', bg.type === 'color' && b.dataset.color === bg.color));
     $$('#gradients .sw').forEach((b) => b.classList.toggle('on', bg.type === 'grad' && +b.dataset.grad === bg.grad));
+    $$('#scenes .scene').forEach((b) => b.classList.toggle('on', bg.type === 'scene' && +b.dataset.scene === bg.scene));
     $('#blurRow').hidden = bg.type !== 'blur'; $('#blurAmt').value = bg.blur;
     $('#picRow').hidden = bg.type !== 'image';
     if (bg.type === 'color' && !COLORS.includes(bg.color)) $('#customColor').value = bg.color;
@@ -651,6 +894,16 @@
       $('#shadowOn').checked = it.look.shadow.on; $('#shadowStr').value = it.look.shadow.str;
       $('#cropOn').checked = it.look.crop.on; $('#cropMargin').value = it.look.crop.margin; $('#cropMarginOut').textContent = it.look.crop.margin + '%';
       $('#flipOn').checked = !!it.look.flip;
+      const L = it.look;
+      $$('#fxRows .fx-row').forEach((d) => { const f = L.fx[d.dataset.fx]; d.querySelector('input[type=checkbox]').checked = f.on; d.querySelector('input[type=range]').value = f.v; d.querySelector('output').textContent = f.v; d.classList.toggle('on', f.on); });
+      $$('#faceRows .fx-row').forEach((d) => { const f = L.face[d.dataset.face]; d.querySelector('input[type=checkbox]').checked = f.on; d.querySelector('input[type=range]').value = f.v; d.querySelector('output').textContent = f.v; d.classList.toggle('on', f.on); });
+      $$('#blushColors .sw').forEach((b) => b.classList.toggle('on', b.dataset.color === L.face.blushColor));
+      $$('#lipColors .sw').forEach((b) => b.classList.toggle('on', b.dataset.color === L.face.lipColor));
+      if (!LIP_COLORS.includes(L.face.lipColor)) $('#lipCustom').value = L.face.lipColor;
+      $('#outlineOn').checked = L.outline.on; $('#outlineW').value = L.outline.w; $('#outlineColor').value = L.outline.color;
+      $('#shadowOn').closest('.fx-row').classList.toggle('on', L.shadow.on); $('#outlineOn').closest('.fx-row').classList.toggle('on', L.outline.on); $('#flipOn').closest('.fx-row').classList.toggle('on', !!L.flip);
+      $$('#ratios button').forEach((b) => b.classList.toggle('on', !L.crop.on && b.dataset.r === L.crop.ratio));
+      updateFaceStatus();
     }
     $('#undo').disabled = !(done && it.undo.length); $('#redo').disabled = !(done && it.redo.length); $('#resetEdits').disabled = !(done && it.undo.length);
     $('#btnDownload').disabled = !done;
@@ -667,6 +920,9 @@
   }
   function setTab(t) {
     S.tab = t;
+    stage.classList.toggle('face-mode', t === 'face'); stage.classList.toggle('crop-mode', t === 'crop');
+    if ((t === 'face' || t === 'crop') && S.view !== 'result') setView('result');
+    if (t === 'face' && S.cur && S.cur.bitmap) findFaces(S.cur);
     $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
     $$('.tab-body').forEach((b) => { b.hidden = b.dataset.body !== t; });
     if (t === 'brush' && S.view !== 'result') setView('result');
@@ -715,15 +971,21 @@
     $('#customColor').addEventListener('input', (e) => setBg({ type: 'color', color: e.target.value }));
     $('#applyAll').addEventListener('click', () => {
       const it = S.cur; if (!it) return;
-      S.items.forEach((x) => { if (x !== it) { x.look = cloneLook(it.look); x.blurCache = null; } });
+      S.items.forEach((x) => { if (x !== it) { x.look = cloneLook(it.look); x.blurCache = null; x.layer = null; x.shape = null; if (x.w !== it.w || x.h !== it.h) x.look.crop.rect = null; } });
       renderQueue(); toast('Background and effects copied to all ' + S.items.length + ' photos');
     });
     // effects
     $('#shadowOn').addEventListener('change', (e) => { if (S.cur) { S.cur.look.shadow.on = e.target.checked; draw(); } });
     $('#shadowStr').addEventListener('input', (e) => { if (S.cur) { S.cur.look.shadow.str = +e.target.value; if (!S.cur.look.shadow.on) { S.cur.look.shadow.on = true; $('#shadowOn').checked = true; } draw(); } });
-    $('#cropOn').addEventListener('change', (e) => { if (S.cur) { S.cur.look.crop.on = e.target.checked; updatePanel(); draw(); } });
-    $('#cropMargin').addEventListener('input', (e) => { if (S.cur) { S.cur.look.crop.margin = +e.target.value; S.cur.look.crop.on = true; updatePanel(); draw(); } });
-    $('#flipOn').addEventListener('change', (e) => { if (S.cur) { S.cur.look.flip = e.target.checked; draw(); } });
+    $('#cropOn').addEventListener('change', (e) => { if (S.cur) { S.cur.look.crop.on = e.target.checked; if (e.target.checked) S.cur.look.crop.rect = null; updatePanel(); draw(); } });
+    $('#cropMargin').addEventListener('input', (e) => { if (S.cur) { S.cur.look.crop.margin = +e.target.value; S.cur.look.crop.on = true; S.cur.look.crop.rect = null; updatePanel(); draw(); } });
+    $('#flipOn').addEventListener('change', (e) => { if (S.cur) { S.cur.look.flip = e.target.checked; updatePanel(); draw(); } });
+    $('#outlineOn').addEventListener('change', (e) => { if (S.cur) { S.cur.look.outline.on = e.target.checked; updatePanel(); draw(); } });
+    $('#outlineW').addEventListener('input', (e) => { if (S.cur) { S.cur.look.outline.w = +e.target.value; S.cur.look.outline.on = true; updatePanel(); draw(); } });
+    $('#outlineColor').addEventListener('input', (e) => { if (S.cur) { S.cur.look.outline.color = e.target.value; S.cur.look.outline.on = true; updatePanel(); draw(); } });
+    $('#fxReset').addEventListener('click', () => { const it = S.cur; if (!it) return; it.look.fx = MSKMLooks.defaults(); it.look.shadow.on = false; it.look.outline.on = false; updatePanel(); draw(); });
+    $('#ratios').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setRatio(b.dataset.r); });
+    $('#cropReset').addEventListener('click', () => { const it = S.cur; if (!it) return; it.look.crop.rect = null; it.look.crop.on = false; it.look.crop.ratio = 'free'; updatePanel(); draw(); });
     // brush
     $('#brushMode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setBrushMode(b.dataset.mode); });
     $('#brushSize').addEventListener('input', (e) => { S.brushSize = +e.target.value; $('#brushSizeOut').textContent = S.brushSize; draw(); });
@@ -783,9 +1045,9 @@
   function setBrushMode(m) { S.brushMode = m; $$('#brushMode button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m)); draw(); }
   function setSize(v) { S.brushSize = Math.max(4, Math.min(200, v)); $('#brushSize').value = S.brushSize; $('#brushSizeOut').textContent = S.brushSize; draw(); }
 
-  buildSwatches(); wire(); updatePanel();
+  buildSwatches(); buildFaceRows(); buildFxRows(); wire(); updatePanel();
   // Web version: the AI (about 112 MB the first time) only downloads once someone adds a photo
   if (window.MSKM_WEB) setEngine('AI loads when you add a photo', 'ready'); else startWorker();
   // for automated self-tests
-  window.MSKM = { S, addFiles, renderExport, toBlob, select, setTab, setView, setBg, downloadAll, strokeStart, strokeTo, strokeEnd, undo, redo };
+  window.MSKM = { S, addFiles, renderExport, toBlob, select, setTab, setView, setBg, downloadAll, strokeStart, strokeTo, strokeEnd, undo, redo, findFaces, faceTap, setRatio, updatePanel, draw };
 })();
