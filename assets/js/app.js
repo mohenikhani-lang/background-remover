@@ -4,6 +4,7 @@
  */
 (function () {
   'use strict';
+  if (window.MSKM_BLOCKED) return;
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const MAX_PIXELS = 25e6;
@@ -39,7 +40,7 @@
     const f = $('#engineField'); if (f) f.hidden = true;
     let embedded = false; try { embedded = window.top !== window.self; } catch (_) { embedded = true; }
     const b = $('#btnFull');
-    if (b && embedded) { b.hidden = false; b.href = location.href.split('#')[0]; }
+    if (b) b.hidden = true;
   }
 
   // ---------- AI worker ----------
@@ -89,7 +90,7 @@
       S.ready = true; S.engine = m.engine;
       const label = m.engine === 'webgpu' ? 'AI ready · graphics card' : 'AI ready · processor' + (m.threads > 1 ? ' (' + m.threads + ' threads)' : '');
       setEngine(label, 'ready');
-      $('#engineInfo').textContent = 'Engine in use: ' + (m.engine === 'webgpu' ? 'WebGPU (graphics card)' : 'WebAssembly (processor), ' + m.threads + ' thread(s)') + (m.isolated ? '' : window.MSKM_WEB ? ' · tip: “Open full window” is faster' : ' · tip: start with the .bat file for full speed');
+      $('#engineInfo').textContent = 'Engine in use: ' + (m.engine === 'webgpu' ? 'WebGPU (graphics card)' : 'WebAssembly (processor), ' + m.threads + ' thread(s)') + (m.isolated || window.MSKM_WEB ? '' : ' · tip: start with the .bat file for full speed');
       pump();
     } else if (m.type === 'done') {
       gpuWatch(false);
