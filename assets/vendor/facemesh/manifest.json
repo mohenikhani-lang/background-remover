@@ -1,0 +1,35 @@
+{
+ "version": "0.4-dcc903b9",
+ "files": [
+  {
+   "name": "face_mesh_solution_simd_wasm_bin.wasm",
+   "parts": [
+    {
+     "path": "face_mesh_solution_simd_wasm_bin.wasm.part00.bin",
+     "size": 3400000,
+     "sha256": "5afc570c4ebc2c2c99f2225d33bf00bd4677a6ecbbf9c92536f0aa47fbc7d70d"
+    },
+    {
+     "path": "face_mesh_solution_simd_wasm_bin.wasm.part01.bin",
+     "size": 2761697,
+     "sha256": "46990ebb4910138f7f324d4712edeca3866e177fdd9e3eba86cd6c822d37a3b6"
+    }
+   ]
+  },
+  {
+   "name": "face_mesh_solution_packed_assets.data",
+   "parts": [
+    {
+     "path": "face_mesh_solution_packed_assets.data.part00.bin",
+     "size": 3400000,
+     "sha256": "8a58e39df6f3be762aee89e8e9353ad232f1537916bfe6670a5fb262cdadf51c"
+    },
+    {
+     "path": "face_mesh_solution_packed_assets.data.part01.bin",
+     "size": 586256,
+     "sha256": "d849405512bce5753ad22b8d2ec4dab8620eb57e831093dc61a8b05a7b33c4a9"
+    }
+   ]
+  }
+ ]
+}
