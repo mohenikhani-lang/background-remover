@@ -93,7 +93,7 @@ main { flex: 1; display: flex; min-height: 0; }
 
 /* side panel */
 .panel { border-left: 1px solid rgba(255,255,255,.06); display: flex; flex-direction: column; min-height: 0; background: rgba(17,24,46,.55); }
-.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 10px; border-bottom: 1px solid rgba(255,255,255,.06); }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 10px; border-bottom: 1px solid rgba(255,255,255,.06); }
 .tabs button { border: 0; background: transparent; color: var(--muted); padding: 9px 4px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 13px; }
 .tabs button.on { background: var(--card2); color: var(--text); box-shadow: inset 0 -2px 0 var(--a2); }
 .tab-body { padding: 14px 16px 22px; overflow-y: auto; flex: 1; }
@@ -177,3 +177,20 @@ select { background: var(--card); border: 1px solid var(--line); border-radius: 
 @media (max-width: 480px) { .brand-text .long { display: none; } .brand-text .short { display: inline; } .topbar { gap: 6px; padding: 8px 10px; } }
 @media (max-width: 400px) { .brand-text .short { display: none; } .icon-btn, .top-actions .btn { width: 34px; height: 34px; padding: 0; } .engine { padding: 6px; } }
 @media (max-width: 420px) { .features { grid-template-columns: 1fr; } .seg button { padding: 7px 8px; font-size: 12.5px; } }
+
+/* v1.1: designed backgrounds, face, effects, crop */
+.scene-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+.scene { aspect-ratio: 4 / 3; border-radius: 10px; border: 2px solid rgba(255,255,255,.12); cursor: pointer; padding: 0; overflow: hidden; background-size: cover; background-position: center; position: relative; }
+.scene.on { border-color: #fff; box-shadow: 0 0 0 2px var(--a2); }
+.scene span { position: absolute; left: 0; right: 0; bottom: 0; font-size: 9.5px; font-weight: 700; color: #fff; background: rgba(11,16,32,.62); padding: 1px 2px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.swatches.small { grid-template-columns: repeat(8, 1fr); }
+.fx-row { border: 1px solid rgba(255,255,255,.07); border-radius: 12px; padding: 2px 10px 4px; margin: 8px 0; background: rgba(255,255,255,.02); }
+.fx-row .check { margin: 8px 0 2px; }
+.fx-row .row { margin: 6px 0 8px; }
+.fx-row.on { border-color: rgba(34,211,238,.35); background: rgba(34,211,238,.05); }
+.ratio-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 6px; }
+.ratio-grid button { border: 1px solid var(--line); background: var(--card2); color: var(--text); border-radius: 10px; padding: 8px 4px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.ratio-grid button.on { border-color: var(--a2); box-shadow: 0 0 0 2px rgba(34,211,238,.25); }
+.stage.face-mode { cursor: pointer; }
+.stage.crop-mode { cursor: crosshair; }
+#faceStatus { min-height: 1.3em; }
