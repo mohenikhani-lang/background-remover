@@ -8,7 +8,7 @@
 <meta name="author" content="Muhammad Shoaib Khan (MSKM)">
 <meta name="theme-color" content="#0b1020">
 <link rel="icon" href="assets/img/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/css/app.css">
+<link rel="stylesheet" href="assets/css/app.css?v=1.1">
 <script src="boot.js"></script>
 </head>
 <body>
@@ -90,8 +90,10 @@
     <aside class="panel" id="panel">
       <nav class="tabs" id="tabs" role="tablist">
         <button data-tab="bg" class="on">Background</button>
-        <button data-tab="brush">Touch up</button>
+        <button data-tab="face">Face</button>
         <button data-tab="fx">Effects</button>
+        <button data-tab="crop">Crop</button>
+        <button data-tab="brush">Touch up</button>
         <button data-tab="save">Download</button>
       </nav>
 
@@ -108,6 +110,8 @@
         <div class="row" id="picRow" hidden>
           <button class="btn sm" id="btnBgPick">Choose background picture…</button>
         </div>
+        <h4>Designed backgrounds</h4>
+        <div class="scene-grid" id="scenes"></div>
         <h4>Colours</h4>
         <div class="swatches" id="swatches"></div>
         <div class="row inline">
@@ -137,13 +141,44 @@
         <p class="hint small">Two fingers or the <kbd>Space</kbd> key + drag moves the photo. Mouse wheel zooms. Keys: <kbd>E</kbd> erase, <kbd>R</kbd> restore, <kbd>[</kbd> <kbd>]</kbd> size, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo.</p>
       </div>
 
+      <div class="tab-body" data-body="face" hidden>
+        <h3>Face</h3>
+        <p class="hint" id="faceStatus">The AI finds the lips, cheeks, forehead and nose by itself.</p>
+        <p class="hint small">Tap a face on the photo to choose it, tap it again to leave it out. If a face is not found, tap on it.</p>
+        <button class="btn primary sm wide" id="btnAutoBeauty">Auto beauty (one tap)</button>
+        <div id="faceRows"></div>
+        <h4>Blush colour</h4>
+        <div class="swatches small" id="blushColors"></div>
+        <h4>Lipstick colour</h4>
+        <div class="swatches small" id="lipColors"></div>
+        <div class="row inline"><label for="lipCustom">Custom lipstick colour</label><input type="color" id="lipCustom" value="#c2185b"></div>
+        <div class="btn-row"><button class="btn sm ghost" id="faceReset">Reset face</button><button class="btn sm ghost" id="faceFind">Find faces again</button></div>
+      </div>
+
       <div class="tab-body" data-body="fx" hidden>
         <h3>Effects</h3>
-        <label class="check"><input type="checkbox" id="shadowOn"> Drop shadow</label>
-        <div class="row"><label for="shadowStr">Shadow strength</label><input type="range" id="shadowStr" min="5" max="100" value="45"></div>
-        <label class="check"><input type="checkbox" id="cropOn"> Crop to the subject</label>
+        <p class="hint small">Each effect has its own switch and strength. Turn on as many as you like.</p>
+        <div id="fxRows"></div>
+        <div class="fx-row"><label class="check"><input type="checkbox" id="shadowOn"> Drop shadow</label>
+        <div class="row"><label for="shadowStr">Strength</label><input type="range" id="shadowStr" min="5" max="100" value="45"></div></div>
+        <div class="fx-row"><label class="check"><input type="checkbox" id="outlineOn"> Outline (sticker)</label>
+        <div class="row"><label for="outlineW">Thickness</label><input type="range" id="outlineW" min="1" max="40" value="10"></div>
+        <div class="row inline"><label for="outlineColor">Outline colour</label><input type="color" id="outlineColor" value="#ffffff"></div></div>
+        <div class="fx-row"><label class="check"><input type="checkbox" id="flipOn"> Flip horizontally</label></div>
+        <button class="btn sm ghost wide" id="fxReset">Turn all effects off</button>
+      </div>
+
+      <div class="tab-body" data-body="crop" hidden>
+        <h3>Crop</h3>
+        <p class="hint small">Drag the corners or edges of the box on the photo, or drag inside it to move it.</p>
+        <div class="ratio-grid" id="ratios">
+          <button data-r="free" class="on">Free</button><button data-r="orig">Original</button><button data-r="1:1">Square 1:1</button>
+          <button data-r="4:5">Portrait 4:5</button><button data-r="3:4">3:4</button><button data-r="9:16">Story 9:16</button>
+          <button data-r="16:9">Wide 16:9</button><button data-r="3:2">Photo 3:2</button><button data-r="35:45">Passport</button>
+        </div>
+        <label class="check"><input type="checkbox" id="cropOn"> Crop to the subject (automatic)</label>
         <div class="row"><label for="cropMargin">Space around subject <output id="cropMarginOut">6%</output></label><input type="range" id="cropMargin" min="0" max="40" value="6"></div>
-        <label class="check"><input type="checkbox" id="flipOn"> Flip horizontally</label>
+        <button class="btn sm ghost wide" id="cropReset">No crop (whole photo)</button>
       </div>
 
       <div class="tab-body" data-body="save" hidden>
@@ -172,7 +207,7 @@
 </main>
 
 <footer class="foot">
-  <span><b>MSKM</b> Background Remover v1.0 · Developed by: Muhammad Shoaib Khan · <a href="https://hunarista.blogspot.com/" target="_top" style="color:#97a3c9">Hunarista by MSKM</a></span>
+  <span><b>MSKM</b> Background Remover v1.1 · Developed by: Muhammad Shoaib Khan · <a href="https://hunarista.blogspot.com/" target="_top" style="color:#97a3c9">Hunarista by MSKM</a></span>
   <span class="privacy"><svg viewBox="0 0 24 24" class="ic"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg>Runs in your browser. Your photos are never uploaded.</span>
 </footer>
 
@@ -214,7 +249,9 @@
     <ol class="steps">
       <li><b>Add photos.</b> Drag them in, paste with <kbd>Ctrl</kbd>+<kbd>V</kbd>, or press “Add photos”. You can add many at once; they are processed one after another.</li>
       <li><b>Wait a few seconds.</b> The AI cuts out the main subject: people, hair, animals, products, cars and more.</li>
-      <li><b>Pick a background</b> (optional): transparent, a colour, a gradient, your own picture, or a blur of the original.</li>
+      <li><b>Pick a background</b> (optional): transparent, a designed background, a colour, a gradient, your own picture, or a blur of the original.</li>
+      <li><b>Face</b> (optional): glow, fairer or smoother skin, cheek blush, lipstick and bright eyes. The AI finds the face parts; tap a face to choose it.</li>
+      <li><b>Effects and crop</b> (optional): each effect has its own switch and strength. Crop to square, portrait, story, passport and more.</li>
       <li><b>Touch up</b> (optional): Erase leftovers or Restore parts that were cut away. Undo any time.</li>
       <li><b>Download</b> a full-size PNG (transparent), JPG or WEBP, or all photos as a ZIP.</li>
     </ol>
@@ -228,12 +265,15 @@
     <p><kbd>Ctrl</kbd>+<kbd>V</kbd> paste · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Y</kbd> redo · <kbd>E</kbd>/<kbd>R</kbd> erase/restore · <kbd>[</kbd> <kbd>]</kbd> brush size · <kbd>Space</kbd>+drag move · <kbd>0</kbd> fit · <kbd>←</kbd>/<kbd>→</kbd> previous/next photo</p>
     <h3>Credits</h3>
     <p class="small">Design and code: <b>MSKM</b>. Developed by: Muhammad Shoaib Khan.<br>
-      AI model: BiRefNet Lite (MIT licence, © 2024 ZhengPeng; 512 px ONNX export © 2026 Studio Ludens). Runtime: ONNX Runtime Web (MIT licence, © Microsoft). Full licence texts are in the <a href="licenses/" target="_blank" rel="noopener" style="color:#22d3ee">licenses</a> folder.</p>
+      AI model: BiRefNet Lite (MIT licence, © 2024 ZhengPeng; 512 px ONNX export © 2026 Studio Ludens). Face landmarks: MediaPipe Face Mesh (Apache 2.0 licence, © Google). Runtime: ONNX Runtime Web (MIT licence, © Microsoft). Full licence texts are in the <a href="licenses/" target="_blank" rel="noopener" style="color:#22d3ee">licenses</a> folder.</p>
     <div class="btn-row"><button class="btn primary" value="ok">Got it</button></div>
   </form>
 </dialog>
 
-<script src="assets/js/zip.js"></script>
-<script src="assets/js/app.js"></script>
+<script src="assets/js/looks.js?v=1.1"></script>
+<script>window.MSKM_FACE_CFG = { base: 'assets/vendor/facemesh/', manifest: 'manifest.json' };</script>
+<script src="assets/js/face.js?v=1.1"></script>
+<script src="assets/js/zip.js?v=1.1"></script>
+<script src="assets/js/app.js?v=1.1"></script>
 </body>
 </html>
