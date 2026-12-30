@@ -1,0 +1,10 @@
+BiRefNet Lite
+  Copyright (c) 2024 ZhengPeng
+  Copyright (c) 2026 Studio Ludens V.O.F.
+  Original project: https://github.com/ZhengPeng7/BiRefNet
+  License: MIT, reproduced in licenses/BiRefNet-LICENSE
+  Fixed 512x512 ONNX re-export: https://huggingface.co/studioludens/birefnet-lite-512
+  Fixed model and license revision: 962e67969ec6acec9c19fab76acee4f5e22e990c
+  The fixed model card explicitly licenses both ONNX precisions and config files under MIT.
+  Source model: https://huggingface.co/ZhengPeng7/BiRefNet_lite
+  No model weights are modified by this application.
