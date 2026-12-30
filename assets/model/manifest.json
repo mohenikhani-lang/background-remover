@@ -1,0 +1,189 @@
+{
+ "version": "1.0-82fda24d",
+ "model": "BiRefNet Lite 512 (MIT), fp16 weights, fp32 maths",
+ "modelSize": 102775178,
+ "wasmParts": [
+  {
+   "path": "vendor/ort/ort-wasm-simd-threaded.wasm.part00.bin",
+   "size": 3400000,
+   "sha256": "bd5eaef48063b7f81122fbcd3d7f834ec5a136ef8cef016182db0ee8f36a645d"
+  },
+  {
+   "path": "vendor/ort/ort-wasm-simd-threaded.wasm.part01.bin",
+   "size": 3400000,
+   "sha256": "4898ee24ebabf46a2bf33b7fc0fab6004b7865363dab9191a9fe21714d26dc75"
+  },
+  {
+   "path": "vendor/ort/ort-wasm-simd-threaded.wasm.part02.bin",
+   "size": 3400000,
+   "sha256": "8bd7a16934311976bc4415f64cdd531f4dfa06f9cb15fddfe8d2b84bfddc12a2"
+  },
+  {
+   "path": "vendor/ort/ort-wasm-simd-threaded.wasm.part03.bin",
+   "size": 3400000,
+   "sha256": "9a2c7fa6769745d6534007b819d0f16c43324d490671ae0582a7bab469942924"
+  },
+  {
+   "path": "vendor/ort/ort-wasm-simd-threaded.wasm.part04.bin",
+   "size": 1248852,
+   "sha256": "bf9a53ffa1d18273f1950b0696f518764db08020dee5670e012b32b107af0113"
+  }
+ ],
+ "parts": [
+  {
+   "path": "model/birefnet-lite-512-w16.part000.bin",
+   "size": 3400000,
+   "sha256": "3f7ab968b6d842f3c34c0810d9fbc5679c6964d810066fc185b8747ccd0fbc43"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part001.bin",
+   "size": 3400000,
+   "sha256": "b1454b1eb2e79da782eca75a2d382ba57e29a98a61481cf901b43febb268aaf4"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part002.bin",
+   "size": 3400000,
+   "sha256": "6132636616dc64d7636f9a1bb8aa24fa4f63e75a4cda3b03e23bd069e322c1d1"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part003.bin",
+   "size": 3400000,
+   "sha256": "ee2788ac5e6e99b54f28d7c8bc953d320255fdbbf0b709ed5fab188d04c40d12"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part004.bin",
+   "size": 3400000,
+   "sha256": "2b5f5b35bd3ab947fda388d1ef7145021f00cb06bab9e083ce637443855aebe9"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part005.bin",
+   "size": 3400000,
+   "sha256": "4997225816faa4c955d3c625f9ba8bef944ca8b54559bdda70313cf48ffee32a"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part006.bin",
+   "size": 3400000,
+   "sha256": "667273ef6d0ad3c73c451c6cfef7b8abf74003026895740a2ace9f2b68c8977d"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part007.bin",
+   "size": 3400000,
+   "sha256": "5f7c52dcb11b6efe9219c2685161a1ff7e19eca25106d88fbf627e72de63db90"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part008.bin",
+   "size": 3400000,
+   "sha256": "4a7ca0f6937e0d101d5d688496ca0ae6f0e530a4bd7d2f85ebfc52baec800e81"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part009.bin",
+   "size": 3400000,
+   "sha256": "82700970c4efb74140229378546f37ab7d54e708345b2d0e59264d03856b270e"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part010.bin",
+   "size": 3400000,
+   "sha256": "7202a9f38fa323c70cd42823c1e57f16b77eec613f4e9e3d490d2222fe2474b3"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part011.bin",
+   "size": 3400000,
+   "sha256": "b4836691b053debcfc4d64321192f63b26009f65d2f66762acfcbb0ad36c2aa1"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part012.bin",
+   "size": 3400000,
+   "sha256": "32dff5868c8741adb0cf21b1e705dd09a2444248f55494333791bc5dd1178f53"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part013.bin",
+   "size": 3400000,
+   "sha256": "3e32757206f27dcd6d34df8d837a4279790fdb492d2b2d083adb81e3139fa5ce"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part014.bin",
+   "size": 3400000,
+   "sha256": "af84ec737d719f230f759af820e594c66f5659c91a0f6e4f1412016b0e761b05"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part015.bin",
+   "size": 3400000,
+   "sha256": "e72149959d282de6691d7c65d91f9ef74ad1c14186bd01b65934a8408d86f4dd"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part016.bin",
+   "size": 3400000,
+   "sha256": "c89cc2876e98e967c925433e328e78b1380d3301f6119144156ce1d882013d73"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part017.bin",
+   "size": 3400000,
+   "sha256": "c2111ad9a1ae014c9bfb013ce792ae867ab84447c9d62bc393f157d89ff2c8d1"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part018.bin",
+   "size": 3400000,
+   "sha256": "8e63cafcc99c971cc9cff289fb56110ce0e8836904dabc4adf7cae6aa39e57a8"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part019.bin",
+   "size": 3400000,
+   "sha256": "0868653f8f36735aa8095fddcf15a76d682ea5d90963f45e2fbaa69c3ef18747"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part020.bin",
+   "size": 3400000,
+   "sha256": "f20d14142d3d354868e03c456017818decceac121759d596f4ef780bd3a8e5df"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part021.bin",
+   "size": 3400000,
+   "sha256": "f3e13bef98221a66ecc92c19e9751839bcacb25dfb2bf3459ad06b9e7e6a361a"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part022.bin",
+   "size": 3400000,
+   "sha256": "7018beb3092a4584128ff071aa90393bc64b81ec0f10e888c17f67f0aa202dae"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part023.bin",
+   "size": 3400000,
+   "sha256": "03983d83e4e818cb317bdc9e6086c453c6a169bd6f204aa03b7345482757a338"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part024.bin",
+   "size": 3400000,
+   "sha256": "732494b8c60b0df897951b29e928dbc82be4d36545e9dd49992e3d2a6d7942c2"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part025.bin",
+   "size": 3400000,
+   "sha256": "93bb2d8a9a93726c0b83d9affe67c7ec2b9b5ec5df8583f5ce17c8667a85dfaf"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part026.bin",
+   "size": 3400000,
+   "sha256": "0d03045e613155d8e98bfe1ca01e82f13dde1a3a4bbb938901b2e491a56838e2"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part027.bin",
+   "size": 3400000,
+   "sha256": "def64c191e127b4c32bd984f3100b9b20d255cc225d8ba831e20c4272f1a824b"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part028.bin",
+   "size": 3400000,
+   "sha256": "dbd2b0999c214178f9d7a654c7290bc2c7da30b04b5a01800f0c0cd129726023"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part029.bin",
+   "size": 3400000,
+   "sha256": "d9dddc8deb26b45327edb6cc8ad33f912c95a999867db6cf2d9c9e40a3e504d1"
+  },
+  {
+   "path": "model/birefnet-lite-512-w16.part030.bin",
+   "size": 775178,
+   "sha256": "099ab1d7ccb006e71db95fe09a7fe7ff1f1530dca4c095c77a051f19342b8a8c"
+  }
+ ]
+}
